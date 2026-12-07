@@ -190,12 +190,12 @@ class Router
 
         if (is_array($names)) {
             foreach ($names as $name) {
-                if (is_readable($_root . DIRECTORY_SEPARATOR . $name . '.php')) {
+                if (Template::isReadable($_root, $name)) {
                     return new Template($_root, $name, $_data, $_layout, $this);
                 }
             }
         } else {
-            if (is_readable($_root . DIRECTORY_SEPARATOR . $names . '.php')) {
+            if (Template::isReadable($_root, $names)) {
                 return new Template($_root, $names, $_data, $_layout, $this);
             }
         }

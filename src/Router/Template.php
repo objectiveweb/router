@@ -14,11 +14,38 @@ class Template
         private ?string $_layout = null,
         private ?\Objectiveweb\Router $_router = null
     ) {
-        $this->_template = $this->_root . DIRECTORY_SEPARATOR . $_template . '.php';
+        $this->_template = self::resolveFile($this->_root, $_template)
+            ?? throw new \RuntimeException("Cannot read template {$_template}", 500);
+    }
 
-        if (!is_readable($this->_template)) {
-            throw new \Exception("Cannot read $this->_template", 500);
+    public static function isReadable(string $root, string $name): bool
+    {
+        return self::resolveFile($root, $name) !== null;
+    }
+
+    private static function resolveFile(string $root, string $name, string $directory = ''): ?string
+    {
+        $name = ltrim($name, '/');
+        if (
+            str_contains($name, "\0")
+            || str_contains($name, '\\')
+            || preg_match('/^[a-zA-Z]:/', $name)
+            || array_intersect(explode('/', $name), ['', '.', '..'])
+        ) {
+            return null;
         }
+
+        $root = realpath($root);
+        if ($root === false || !is_dir($root)) {
+            return null;
+        }
+
+        $prefix = rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+        $file = realpath($prefix . $directory . $name . '.php');
+
+        return $file !== false && str_starts_with($file, $prefix) && is_file($file) && is_readable($file)
+            ? $file
+            : null;
     }
 
     public function url(?string $path = null): string
@@ -45,10 +72,8 @@ class Template
             return $_contents;
         }
 
-        $layout = $this->_root . '/_layouts/' . $this->_layout . '.php';
-        if (!is_readable($layout)) {
-            throw new \Exception("Cannot read $this->_layout", 500);
-        }
+        $layout = self::resolveFile($this->_root, $this->_layout, '_layouts/')
+            ?? throw new \RuntimeException("Cannot read layout {$this->_layout}", 500);
 
         return $this->renderFile(
             $layout,
