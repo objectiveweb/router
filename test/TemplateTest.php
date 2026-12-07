@@ -16,7 +16,7 @@ class TemplateTest extends TestCase
     protected function tearDown(): void
     {
         foreach (array_reverse($this->files) as $file) {
-            if (is_file($file)) {
+            if (is_file($file) || is_link($file)) {
                 unlink($file);
             }
         }
@@ -52,6 +52,34 @@ class TemplateTest extends TestCase
 
         $this->assertInstanceOf(Template::class, $template);
         $this->assertSame('project-root', $template->render());
+    }
+
+    public function testTemplateLookupStaysInsideRoot(): void
+    {
+        $root = sys_get_temp_dir() . '/objectiveweb-router-path-' . bin2hex(random_bytes(8));
+        mkdir($root . '/templates', 0777, true);
+        $this->directories[] = $root;
+        $this->directories[] = $root . '/templates';
+
+        $outside = $root . '/outside.php';
+        $page = $root . '/templates/page.php';
+        $link = $root . '/templates/linked.php';
+        file_put_contents($outside, 'outside');
+        file_put_contents($page, 'page');
+        $this->files = [$outside, $page];
+
+        if (!symlink($outside, $link)) {
+            self::markTestSkipped('Could not create template symlink.');
+        }
+        $this->files[] = $link;
+
+        $router = new BaseRouter($root, ['template.root' => $root . '/templates']);
+        self::assertNull($router->template('../outside'));
+        self::assertNull($router->template('linked'));
+        self::assertSame('page', $router->template(['linked', '/page'])?->render());
+
+        $this->expectException(\RuntimeException::class);
+        (new Template($root . '/templates', 'page', [], '../../outside'))->render();
     }
 
     public function testTemplateDataCannotOverwriteRendererVariables(): void
